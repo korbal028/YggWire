@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+project_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+if [ -n "${JAVA_HOME:-}" ]; then
+    java_command="$JAVA_HOME/bin/java"
+else
+    java_command=java
+fi
+exec "$java_command" -Xms64m -Xmx64m -Dorg.gradle.appname=gradlew \
+    -jar "$project_dir/gradle/wrapper/gradle-wrapper.jar" "$@"

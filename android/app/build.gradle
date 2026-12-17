@@ -1,0 +1,41 @@
+plugins { id 'com.android.application' }
+
+def appVersion = new Properties()
+rootProject.file('version.properties').withInputStream { appVersion.load(it) }
+
+def uiOnly = false
+android {
+    namespace 'org.yggwire.android'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'org.yggwire.android'
+        minSdk 26
+        targetSdk 35
+        versionCode appVersion.getProperty('versionCode').toInteger()
+        versionName appVersion.getProperty('versionName')
+        ndk { abiFilters 'arm64-v8a', 'x86_64' }
+    }
+    buildTypes { release { minifyEnabled false } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_1_8; targetCompatibility JavaVersion.VERSION_1_8 }
+    packaging { jniLibs { useLegacyPackaging true } }
+}
+if (!uiOnly) {
+    def buildVpnCore = tasks.register('buildVpnCore', Exec) {
+        group = 'build'
+        description = 'Build embedded WireGuard + Yggdrasil AAR with gomobile (Linux build host).'
+        workingDir rootProject.projectDir
+        inputs.files(rootProject.fileTree('..') { include 'core/**/*.go', 'core/**/*.py', 'third_party/**', 'go.mod', 'go.sum' })
+            .withPathSensitivity(PathSensitivity.RELATIVE)
+        inputs.files(rootProject.fileTree('scripts') { include '*.sh', '*.py' })
+            .withPathSensitivity(PathSensitivity.RELATIVE)
+        inputs.property('mobileVersion', providers.environmentVariable('MOBILE_VERSION').orElse('v0.0.0-20261011034528-197770444867'))
+        outputs.file(layout.projectDirectory.file('libs/yggwire.aar'))
+        doFirst {
+            // Android Studio supplies its selected SDK, including SDK Manager installations.
+            environment 'ANDROID_HOME', androidComponents.sdkComponents.sdkDirectory.get().asFile.absolutePath
+        }
+        commandLine 'bash', rootProject.file('scripts/build-core.sh').absolutePath
+    }
+    dependencies { implementation files(buildVpnCore) }
+    tasks.named('preBuild').configure { dependsOn(buildVpnCore) }
+}
